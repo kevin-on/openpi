@@ -2,6 +2,7 @@ import dataclasses
 import functools
 import logging
 import platform
+import sys
 from typing import Any
 
 import etils.epath as epath
@@ -19,6 +20,7 @@ import wandb
 import openpi.models.model as _model
 import openpi.shared.array_typing as at
 import openpi.shared.nnx_utils as nnx_utils
+import openpi.training.checkpoint_config as checkpoint_config
 import openpi.training.checkpoints as _checkpoints
 import openpi.training.config as _config
 import openpi.training.data_loader as _data_loader
@@ -191,7 +193,8 @@ def train_step(
     return new_state, info
 
 
-def main(config: _config.TrainConfig):
+def main(config: _config.TrainConfig, *, config_args):
+    config_record = checkpoint_config.make_record(config, config_args)
     init_logging()
     logging.info(f"Running on: {platform.node()}")
 
@@ -270,11 +273,11 @@ def main(config: _config.TrainConfig):
         batch = next(data_iter)
 
         if (step % config.save_interval == 0 and step > start_step) or step == config.num_train_steps - 1:
-            _checkpoints.save_state(checkpoint_manager, train_state, data_loader, step)
+            _checkpoints.save_state(checkpoint_manager, train_state, data_loader, step, config_record=config_record)
 
     logging.info("Waiting for checkpoint manager to finish")
     checkpoint_manager.wait_until_finished()
 
 
 if __name__ == "__main__":
-    main(_config.cli())
+    main(_config.cli(), config_args=sys.argv[1:])

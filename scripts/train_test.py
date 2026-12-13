@@ -1,4 +1,3 @@
-import dataclasses
 import os
 import pathlib
 
@@ -6,6 +5,7 @@ import pytest
 
 os.environ["JAX_PLATFORMS"] = "cpu"
 
+from openpi.training import checkpoint_config
 from openpi.training import config as _config
 
 from . import train
@@ -13,18 +13,22 @@ from . import train
 
 @pytest.mark.parametrize("config_name", ["debug"])
 def test_train(tmp_path: pathlib.Path, config_name: str):
-    config = dataclasses.replace(
-        _config._CONFIGS_DICT[config_name],  # noqa: SLF001
-        batch_size=2,
-        checkpoint_base_dir=str(tmp_path / "checkpoint"),
-        exp_name="test",
-        overwrite=False,
-        resume=False,
-        num_train_steps=2,
-        log_interval=1,
+    args = [
+        config_name,
+        "--batch-size=2",
+        f"--checkpoint-base-dir={tmp_path / 'checkpoint'}",
+        "--exp-name=test",
+        "--num-train-steps=2",
+        "--log-interval=1",
+        "--no-overwrite",
+        "--no-resume",
+    ]
+    config = _config.cli(args)
+    train.main(config, config_args=args)
+    assert checkpoint_config.describe(checkpoint_config.load(config.checkpoint_dir / "1")) == checkpoint_config.describe(
+        config
     )
-    train.main(config)
 
     # test resuming
-    config = dataclasses.replace(config, resume=True, num_train_steps=4)
-    train.main(config)
+    args = [a for a in args if a not in ("--no-resume", "--num-train-steps=2")] + ["--resume", "--num-train-steps=4"]
+    train.main(_config.cli(args), config_args=args)

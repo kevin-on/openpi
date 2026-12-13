@@ -1,5 +1,7 @@
 # Training on DROID
 
+For EXPO multi-robot-v2, use the [EXPO SFT example](#expo-multi-robot-sft) below.
+
 Here we describe how to fine-tune the pi0.5 model on the *full* DROID dataset. This is an approximate open-source reproduction of the pi05-DROID training pipeline.
 (small differences in data loading and the used action space) -- For a tutorial on how to fine-tune your model with a smaller, custom dataset collected on the DROID platform, see below.
 
@@ -107,3 +109,32 @@ uv run scripts/train.py pi05_droid_finetune --exp-name=my_experiment --overwrite
 
 Once trained, you can follow the instructions in [`examples/droid/README.md`](examples/droid/README.md) to serve the policy and run it on the robot.
 
+## EXPO multi-robot SFT
+
+Use this fork's `multi-robot-v2` branch. The dataset must be in LeRobot format,
+with Cartesian pose plus gripper state and 7D actions (Cartesian velocity plus
+gripper), already expressed in the online policy's model coordinates.
+From the OpenPI root, after installing its dependencies:
+
+```bash
+sft_config=expo_pi05_droid_lora_finetune_sft_cartesian_state
+dataset_repo=your-org/your-model-space-dataset
+
+uv run scripts/compute_norm_stats.py --config-name "$sft_config" --repo-id "$dataset_repo"
+uv run scripts/train.py "$sft_config" --data.repo-id "$dataset_repo" --exp-name pick-sft
+```
+
+To omit the unused third image slot, add
+`--model.omit-image-keys right_wrist_0_rgb` to the training command.
+For these DROID presets, `base_0_rgb` is side, `left_wrist_0_rgb` is wrist and
+`right_wrist_0_rgb` is padding. Omitted inputs are zeroed and masked, and their
+image encoder/prefix tokens are skipped. This does not change camera capture
+settings or parameter dtypes. EXPO restores the omission from the saved config.
+
+Each saved step under `checkpoints/<config>/<exp-name>/<step>/` contains
+`params/`, `assets/config.json` and `assets/<dataset_repo>/norm_stats.json`.
+The recipe records the training CLI, resolved settings and OpenPI commit.
+EXPO checks that the installed OpenPI source reproduces those settings, then
+uses the checkpoint's normalization. Pass the whole step directory as
+`--config.initial_sft_checkpoint`, not its `params/` subdirectory.
+EXPO sets its online optimizer separately from SFT.

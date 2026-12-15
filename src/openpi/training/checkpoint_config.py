@@ -78,6 +78,14 @@ def load(checkpoint):
     return restore(read_record(checkpoint))
 
 
+def check_resume(config, checkpoint):
+    """Keep the SFT model and training settings fixed while allowing a longer run."""
+    previous = load(checkpoint)
+    for field in ("model", "data", "freeze_filter", "optimizer", "lr_schedule", "ema_decay"):
+        if describe(getattr(config, field)) != describe(getattr(previous, field)):
+            raise ValueError(f"SFT resume config mismatch: {field}")
+
+
 def with_assets(config, checkpoint):
     return dataclasses.replace(
         config,

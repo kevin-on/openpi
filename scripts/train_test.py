@@ -31,4 +31,7 @@ def test_train(tmp_path: pathlib.Path, config_name: str):
 
     # test resuming
     args = [a for a in args if a not in ("--no-resume", "--num-train-steps=2")] + ["--resume", "--num-train-steps=4"]
+    changed = [*args, "--optimizer.b1=0.8"]
+    with pytest.raises(ValueError, match="SFT resume config mismatch: optimizer"):
+        train.main(_config.cli(changed), config_args=changed)
     train.main(_config.cli(args), config_args=args)

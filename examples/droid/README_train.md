@@ -134,6 +134,8 @@ settings or parameter dtypes. EXPO restores the omission from the saved config.
 Each saved step under `checkpoints/<config>/<exp-name>/<step>/` contains
 `params/`, `assets/config.json` and `assets/<dataset_repo>/norm_stats.json`.
 The recipe records the training CLI, resolved settings and OpenPI commit.
+`--resume` checks the saved model, data, freeze filter, optimizer, learning
+rate schedule and EMA decay. You can extend `--num-train-steps`.
 EXPO checks that the installed OpenPI source reproduces those settings, then
 uses the checkpoint's normalization. Pass the whole step directory as
 `--config.initial_sft_checkpoint`, not its `params/` subdirectory.

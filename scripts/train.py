@@ -218,6 +218,9 @@ def main(config: _config.TrainConfig, *, config_args):
         overwrite=config.overwrite,
         resume=config.resume,
     )
+    if resuming:
+        resume_step = checkpoint_manager.latest_step()
+        checkpoint_config.check_resume(config, config.checkpoint_dir / str(resume_step))
     init_wandb(config, resuming=resuming, enabled=config.wandb_enabled)
 
     data_loader = _data_loader.create_data_loader(
@@ -241,7 +244,7 @@ def main(config: _config.TrainConfig, *, config_args):
     logging.info(f"Initialized train state:\n{training_utils.array_tree_to_info(train_state.params)}")
 
     if resuming:
-        train_state = _checkpoints.restore_state(checkpoint_manager, train_state, data_loader)
+        train_state = _checkpoints.restore_state(checkpoint_manager, train_state, data_loader, step=resume_step)
 
     ptrain_step = jax.jit(
         functools.partial(train_step, config),

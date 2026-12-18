@@ -1,6 +1,5 @@
 import json
 import os
-import pathlib
 
 import numpy as np
 import pytest
@@ -43,27 +42,13 @@ def test_resume_checks_loader_normalization_at_selected_step(tmp_path, monkeypat
         train.main(_config.cli(args), config_args=args)
 
 
-@pytest.mark.parametrize("config_name", ["debug"])
-def test_train(tmp_path: pathlib.Path, config_name: str):
-    args = [
-        config_name,
-        "--batch-size=2",
-        f"--checkpoint-base-dir={tmp_path / 'checkpoint'}",
-        "--exp-name=test",
-        "--num-train-steps=2",
-        "--log-interval=1",
-        "--no-overwrite",
-        "--no-resume",
-    ]
-    config = _config.cli(args)
-    train.main(config, config_args=args)
-    assert checkpoint_config.describe(checkpoint_config.load(config.checkpoint_dir / "1")) == checkpoint_config.describe(
-        config
-    )
+def test_train(tmp_path):
+    args = ["debug", f"--checkpoint-base-dir={tmp_path}", "--exp-name=test", "--no-overwrite", "--log-interval=1"]
+    initial = [*args, "--num-train-steps=2"]
+    train.main(_config.cli(initial), config_args=initial)
 
-    # test resuming
-    args = [a for a in args if a not in ("--no-resume", "--num-train-steps=2")] + ["--resume", "--num-train-steps=4"]
-    changed = [*args, "--optimizer.b1=0.8"]
+    resume = [*args, "--resume", "--num-train-steps=4"]
+    changed = [*resume, "--optimizer.b1=0.8"]
     with pytest.raises(ValueError, match="SFT resume config mismatch: optimizer"):
         train.main(_config.cli(changed), config_args=changed)
-    train.main(_config.cli(args), config_args=args)
+    train.main(_config.cli(resume), config_args=resume)

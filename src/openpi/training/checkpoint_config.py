@@ -8,6 +8,9 @@ from pathlib import Path
 import re
 import subprocess
 
+import numpy as np
+
+from openpi.shared import normalize
 from openpi.training import config as configs
 
 
@@ -84,6 +87,20 @@ def check_resume(config, checkpoint):
     for field in ("model", "data", "freeze_filter", "optimizer", "lr_schedule", "ema_decay"):
         if describe(getattr(config, field)) != describe(getattr(previous, field)):
             raise ValueError(f"SFT resume config mismatch: {field}")
+
+
+def check_resume_normalization(data: configs.DataConfig, checkpoint):
+    """Compare the loader's effective stats, including quantiles, with the selected step."""
+    if data.asset_id is None:
+        return
+    saved = normalize.load(Path(checkpoint) / "assets" / data.asset_id)
+    current = data.norm_stats
+    if current is None or current.keys() != saved.keys() or any(
+        not np.array_equal(getattr(current[key], field.name), getattr(saved[key], field.name))
+        for key in saved
+        for field in dataclasses.fields(normalize.NormStats)
+    ):
+        raise ValueError(f"SFT resume normalization mismatch for {data.asset_id} at {checkpoint}")
 
 
 def with_assets(config, checkpoint):

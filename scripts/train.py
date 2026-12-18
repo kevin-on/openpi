@@ -220,14 +220,17 @@ def main(config: _config.TrainConfig, *, config_args):
     )
     if resuming:
         resume_step = checkpoint_manager.latest_step()
-        checkpoint_config.check_resume(config, config.checkpoint_dir / str(resume_step))
-    init_wandb(config, resuming=resuming, enabled=config.wandb_enabled)
+        resume_dir = config.checkpoint_dir / str(resume_step)
+        checkpoint_config.check_resume(config, resume_dir)
 
     data_loader = _data_loader.create_data_loader(
         config,
         sharding=data_sharding,
         shuffle=True,
     )
+    if resuming:
+        checkpoint_config.check_resume_normalization(data_loader.data_config(), resume_dir)
+    init_wandb(config, resuming=resuming, enabled=config.wandb_enabled)
     data_iter = iter(data_loader)
     batch = next(data_iter)
     logging.info(f"Initialized data loader:\n{training_utils.array_tree_to_info(batch)}")
